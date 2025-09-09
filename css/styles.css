@@ -1,0 +1,53 @@
+.board-grid {
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: 2px;
+  width: 90vmin;
+  max-width: 600px;
+  aspect-ratio: 1;
+}
+.square {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 1.5rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  color: black;
+  background-color: #f0f0f0;
+  cursor: pointer;
+  user-select: none;
+}
+.square[contenteditable="true"] {
+  outline: none;
+}
+.square:focus {
+  outline: 2px solid #4299e1;
+  z-index: 1;
+}
+.double-letter { background-color: #87ceeb; color: black; }
+.triple-letter { background-color: #4682b4; color: white; }
+.double-word { background-color: #ffb6c1; color: black; }
+.triple-word { background-color: #ff0000; color: white; }
+.center-star { background-color: #ff69b4; color: white; }
+.tile { background-color: #f5deb3; color: black; border: 1px solid #d2b48c; }
+#error-message {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+}
+.placed-tile {
+  background-color: #f5deb3;
+  color: black;
+  border: 1px solid #d2b48c;
+  cursor: not-allowed;
+  box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.3);
+}
+
+.player-1-tile { border-color: #3498db; }
+.player-2-tile { border-color: #e74c3c; }
+.player-3-tile { border-color: #2ecc71; }
+.player-4-tile { border-color: #f39c12; }
