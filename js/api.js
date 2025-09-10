@@ -93,6 +93,8 @@ async function passTurn() {
 }
 
 async function endGame() {
+  console.log('EndGame called for player:', currentPlayer.id, 'in room:', currentRoom.id);
+  
   try {
     const res = await fetch('http://localhost:8000/end_game', {
       method: 'POST',
@@ -102,21 +104,64 @@ async function endGame() {
         playerId: currentPlayer.id
       })
     });
+    
+    console.log('EndGame response status:', res.status, res.ok);
 
-    if (!res.ok) throw new Error('Network response was not ok');
+    if (!res.ok) {
+      const errorData = await res.json();
+      throw new Error(errorData.detail || 'Failed to end game');
+    }
 
     const data = await res.json();
-    document.getElementById('last-move').textContent = JSON.stringify(data, null, 2);
+    
+    // Store the game end data globally so all players can access it
+    if (data.status === 'game_ended') {
+      window.gameEndData = data;
+      
+      // Display the winner information in last-move section
+      document.getElementById('last-move').textContent = data.message;
+      
+      // Clear any previous error messages since the game ended successfully
+      const errorDiv = document.getElementById('error-message');
+      if (errorDiv) {
+        errorDiv.classList.add('hidden');
+      }
+      
+      console.log('Game ended successfully:', data.message);
+    }
     
     // Disable the board
     disableBoard();
     
-    // Stop polling
-    if (pollingInterval) clearInterval(pollingInterval);
+    // Don't stop polling - let it continue so we can see the final game state
+    // The polling will handle disabling the UI for all players when status becomes "completed"
     
   } catch (error) {
     console.error('Error ending game:', error);
-    displayErrorMessage("Failed to end game. Please try again.");
+    console.log('Error message:', error.message); // Debug log
+    
+    // Don't show error if the game has actually ended successfully
+    if (window.gameEndData && window.gameEndData.status === 'game_ended') {
+      console.log('Game already ended successfully, not showing error');
+      return;
+    }
+    
+    // Show more specific error message based on the actual error
+    let errorMsg = "Failed to end game. Please try again.";
+    
+    if (error.message.includes('current player') || 
+        error.message.includes('game creator') || 
+        error.message.includes('Only the current player')) {
+      errorMsg = "Only the current player or game creator can end the game.";
+    } else if (error.message.includes('Invalid') || 
+               error.message.includes('missing room')) {
+      errorMsg = "Invalid room. Please refresh the page.";
+    } else if (error.message.includes('Network') || 
+               error.message.includes('fetch')) {
+      errorMsg = "Connection error. Please check your internet and try again.";
+    }
+    
+    displayErrorMessage(errorMsg);
   }
 }
 
@@ -142,6 +187,9 @@ function updateBoardFromServer(serverBoard) {
   }
   
   if (isDifferent) {
+    // CRITICAL FIX: Update lastSubmittedState to reflect the server's board
+    // This ensures that only the current player's new letters are detected as "new"
+    lastSubmittedState = JSON.parse(JSON.stringify(boardState));
     refreshBoardDisplay();
   }
 }

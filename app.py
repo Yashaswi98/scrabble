@@ -1,3 +1,4 @@
+from annotated_types import Le
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -42,6 +43,12 @@ LETTER_SCORES = {
     'A': 1, 'B': 3, 'C': 3, 'D': 2, 'E': 1, 'F': 4, 'G': 2, 'H': 4, 'I': 1,
     'J': 8, 'K': 5, 'L': 1, 'M': 3, 'N': 1, 'O': 1, 'P': 3, 'Q': 10, 'R': 1,
     'S': 1, 'T': 1, 'U': 1, 'V': 4, 'W': 4, 'X': 8, 'Y': 4, 'Z': 10
+}
+
+LETTER_AVAILABILITY = {
+    'A': 9, 'B': 2, 'C': 2, 'D': 4, 'E': 12, 'F': 2, 'G': 3, 'H': 2, 'I': 9,
+    'J': 1, 'K': 1, 'L': 4, 'M': 2, 'N': 6, 'O': 8, 'P': 2, 'Q': 1, 'R': 6,
+    'S': 4, 'T': 6, 'U': 4, 'V': 2, 'W': 2, 'X': 1, 'Y': 2, 'Z': 1
 }
 
 # Define specialSquares for the board
@@ -89,83 +96,95 @@ def get_special_multiplier(row: int, col: int) -> tuple[int, int]:
     else:
         return 1, 1
 
-def find_words(board: list[list[str]]) -> list[str]:
+def find_words(board: list[list[str]], new_letters: list[dict]=None) -> list[str]:
     """Extract all horizontal and vertical words from the board."""
     words = []
     # Horizontal words
-    for row in board:
+    for r, row in enumerate(board):
         word = ''
-        for cell in row:
+        positions = []
+        for c, cell in enumerate(row):
             if cell:
                 word += cell
+                positions.append([r, c])
             else:
                 if len(word) > 1:
-                    words.append(word)
+                    words.append([word, positions.copy()])
                 word = ''
+                positions = []
         if len(word) > 1:
-            words.append(word)
+            words.append([word, positions.copy()])
     
     # Vertical words
-    for col in range(15):
-        word = ''
-        for row in range(15):
-            cell = board[row][col]
-            if cell:
-                word += cell
-            else:
-                if len(word) > 1:
-                    words.append(word)
-                word = ''
-        if len(word) > 1:
-            words.append(word)
-    
-    return words
-
-def calculate_score(board: list[list[str]]) -> int:
-    """Calculate total score for all words on the board, applying multipliers."""
-    total_score = 0
-    
-    # Score horizontal words
-    for r in range(15):
-        word = ''
-        word_multiplier = 1
-        letter_score = 0
-        for c in range(15):
-            cell = board[r][c]
-            if cell:
-                word += cell
-                lm, wm = get_special_multiplier(r, c)
-                letter_score += LETTER_SCORES.get(cell, 0) * lm
-                word_multiplier *= wm
-            else:
-                if len(word) > 1:
-                    total_score += letter_score * word_multiplier
-                word = ''
-                word_multiplier = 1
-                letter_score = 0
-        if len(word) > 1:
-            total_score += letter_score * word_multiplier
-    
-    # Score vertical words
     for c in range(15):
         word = ''
-        word_multiplier = 1
-        letter_score = 0
+        positions = []
         for r in range(15):
             cell = board[r][c]
             if cell:
                 word += cell
-                lm, wm = get_special_multiplier(r, c)
-                letter_score += LETTER_SCORES.get(cell, 0) * lm
-                word_multiplier *= wm
+                positions.append([r, c])
             else:
                 if len(word) > 1:
-                    total_score += letter_score * word_multiplier
+                    words.append([word, positions.copy()])
                 word = ''
-                word_multiplier = 1
-                letter_score = 0
+                positions = []
         if len(word) > 1:
-            total_score += letter_score * word_multiplier
+            words.append([word, positions.copy()])
+    print("words in function",words)
+    new_letter_tuple = [[letter['row'], letter['col']] for letter in new_letters]
+    print("new letter tuple",new_letter_tuple)
+    new_words = [word[0] for word in words if any(position in new_letter_tuple for position in word[1])]
+    new_tuple = [word[1] for word in words if any(position in new_letter_tuple for position in word[1])]
+    print(f"new words in function after new letters {new_words}")
+    return new_words,new_tuple
+
+def calculate_score(board: list[list[str]], word_row_cols: list[list], new_letters: list[dict]) -> int:
+    """Calculate total score for specific words based on their coordinates, applying multipliers only to new letters."""
+    total_score = 0
+    
+    # Create a set of new letter positions for quick lookup
+    new_letter_positions = {(letter['row'], letter['col']) for letter in new_letters}
+    
+    print(f"Debug: word_row_cols structure: {word_row_cols}")
+    print(f"Debug: new_letter_positions: {new_letter_positions}")
+    
+    # Calculate score for each word's positions
+    for positions in word_row_cols:
+        word_multiplier = 1
+        letter_score = 0
+        word_letters = []
+        
+        print(f"Debug: processing positions: {positions}")
+        
+        # Calculate score for each letter position in this word
+        for position in positions:
+            # Handle different possible structures
+            if isinstance(position, list) and len(position) == 2:
+                row, col = position[0], position[1]
+            else:
+                print(f"Error: unexpected position format: {position}")
+                continue
+                
+            letter = board[row][col]
+            word_letters.append(letter)
+            base_letter_score = LETTER_SCORES.get(letter, 0)
+            
+            # Apply multipliers only if this is a newly placed letter
+            if (row, col) in new_letter_positions:
+                lm, wm = get_special_multiplier(row, col)
+                letter_score += base_letter_score * lm
+                word_multiplier *= wm
+            else:
+                # Existing letters don't get multipliers
+                letter_score += base_letter_score
+        
+        # Apply word multiplier to the entire word score
+        word_score = letter_score * word_multiplier
+        total_score += word_score
+        
+        word_str = ''.join(word_letters)
+        print(f"Word '{word_str}' at positions {positions}: {word_score} points")
     
     return total_score
 
@@ -215,6 +234,7 @@ def check_adjacent_to_existing(new_letters, board):
 
 def check_proper_placement(new_letters):
     """Check if letters are placed in a straight line (horizontally or vertically)"""
+    #print(f"DEBUG: new_letters = {new_letters}")
     row_filled = []
     col_filled = []
     for x in new_letters:
@@ -222,28 +242,38 @@ def check_proper_placement(new_letters):
         row_filled.append(r)
         col_filled.append(c)
     
+    #print(f"DEBUG: rows = {row_filled}, cols = {col_filled}")
+    #print(f"DEBUG: unique rows = {set(row_filled)}, unique cols = {set(col_filled)}")
+    
     if len(set(row_filled)) == 1:
+        #print("DEBUG: Detected horizontal")
         return "horizontal"
     elif len(set(col_filled)) == 1:
+        #print("DEBUG: Detected vertical")
         return "vertical"
+    #print("DEBUG: Detected wrong placement")
     return "wrong"
 
-def check_continuity(new_letters, placement):
+def check_continuity(new_letters, placement,board):
     """Check if letters are placed continuously without gaps"""
     if placement == "horizontal":
         row = new_letters[0]['row']
         cols = [x['col'] for x in new_letters]
         cols.sort()
-        for x in range(len(cols)-1):
-            if (cols[x+1] - cols[x]) != 1:
+        min_col = min(cols)
+        max_col = max(cols)
+        for x in range(min_col, max_col+1):
+            if board[row][x] == '':
                 return False
         return True
     else:  # vertical
         col = new_letters[0]['col']
         rows = [x['row'] for x in new_letters]
         rows.sort()
-        for x in range(len(rows)-1):
-            if (rows[x+1] - rows[x]) != 1:
+        min_row = min(rows)
+        max_row = max(rows)
+        for x in range(min_row, max_row+1):
+            if board[x][col] == '':
                 return False
         return True
 
@@ -347,7 +377,7 @@ def get_room(room_id: str):
     
     room = game_rooms[room_id]["info"]
     
-    return {
+    response = {
         "roomId": room_id,
         "name": room["name"],
         "players": room["players"],
@@ -357,6 +387,12 @@ def get_room(room_id: str):
         "board": game_rooms[room_id]["board"],
         "moveHistory": game_rooms[room_id]["moveHistory"]
     }
+    
+    # Include winner information if game is completed
+    if room["status"] == "completed" and "winner" in room:
+        response["winner"] = room["winner"]
+    
+    return response
 
 # Pass turn
 @app.post("/pass_turn")
@@ -437,7 +473,7 @@ def process_board(data: Board):
         }
     
     # Check if letters are continuous
-    if not check_continuity(new_letters, proper_placement):
+    if not check_continuity(new_letters, proper_placement, board):
         return {
             "status": "invalid", 
             "score": 0,
@@ -457,7 +493,9 @@ def process_board(data: Board):
         }
     
     # Find all words formed by this move
-    words = find_words(board)
+    print("new letters", new_letters)
+    words, word_row_cols = find_words(board,new_letters)
+    print("words found", words)
     invalid_words = [w for w in words if not is_valid_word(w)]
     
     if invalid_words:
@@ -471,7 +509,7 @@ def process_board(data: Board):
         }
     
     # Calculate score for this move
-    move_score = calculate_score(board)
+    move_score = calculate_score(board, word_row_cols, new_letters)
     
     # Update player's score
     for player in room["players"]:
@@ -529,10 +567,13 @@ def end_game(data: dict):
     
     # Calculate final scores
     final_board = game_rooms[room_id]["board"]
-    final_words = find_words(final_board)
+    # final_words = find_words(final_board)
     
     # Find winner
     winner = max(room["players"], key=lambda p: p["score"])
+    
+    # Store winner information in room for all players to access
+    room["winner"] = winner
     
     game_rooms[room_id]["moveHistory"].append({
         "action": "end_game",
@@ -545,7 +586,7 @@ def end_game(data: dict):
     
     return {
         "status": "game_ended",
-        "words": final_words,
+        # "words": final_words,
         "players": room["players"],
         "winner": winner,
         "message": f"Game ended. Winner: {winner['name']} with {winner['score']} points"

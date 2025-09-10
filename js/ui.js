@@ -26,13 +26,42 @@ function updateGameStatusUI(roomData) {
       break;
     case 'completed':
       statusText = 'Game over';
+      // Disable the board and controls for all players when game ends
+      disableBoardEditing();
       break;
   }
   
   gameStatus.textContent = statusText;
   
   // Update current turn indicator
-  if (roomData.currentPlayer) {
+  if (roomData.status === 'completed') {
+    // Game is over - show winner information
+    let gameOverMessage = 'Game Over!';
+    
+    // Check if we have winner data from server or stored locally
+    if (roomData.winner) {
+      const winner = roomData.winner;
+      gameOverMessage = `🏆 Winner: ${winner.name} with ${winner.score} points! 🏆`;
+    } else if (window.gameEndData && window.gameEndData.winner) {
+      const winner = window.gameEndData.winner;
+      gameOverMessage = `🏆 Winner: ${winner.name} with ${winner.score} points! 🏆`;
+    } else {
+      // Fallback: find winner from current player data
+      const winner = roomData.players ? roomData.players.reduce((prev, current) => 
+        (prev.score > current.score) ? prev : current) : null;
+      if (winner) {
+        gameOverMessage = `🏆 Winner: ${winner.name} with ${winner.score} points! 🏆`;
+      }
+    }
+    
+    currentTurn.textContent = gameOverMessage;
+    currentTurn.className = 'w-full bg-red-100 border-l-4 border-red-500 text-red-700 p-2 mb-4 rounded';
+    
+    // Disable all game controls
+    document.getElementById('submit-move').disabled = true;
+    document.getElementById('pass-turn').disabled = true;
+    document.getElementById('end-game').disabled = true;
+  } else if (roomData.currentPlayer) {
     const isMyTurn = roomData.currentPlayer.id === currentPlayer.id;
     
     if (isMyTurn) {
