@@ -51,3 +51,39 @@
 .player-2-tile { border-color: #e74c3c; }
 .player-3-tile { border-color: #2ecc71; }
 .player-4-tile { border-color: #f39c12; }
+
+.letter-tile {
+  width: 40px;
+  height: 40px;
+  background-color: #ffeaa7;
+  border: 2px solid #fdcb6e;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 18px;
+  color: #2d3436;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+
+.letter-tile:hover {
+  background-color: #fdcb6e;
+  transform: translateY(-2px);
+}
+
+.letter-tile.used {
+  background-color: #ddd;
+  color: #999;
+  cursor: not-allowed;
+}
+
+.letter-score {
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  font-size: 10px;
+  font-weight: normal;
+}

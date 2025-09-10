@@ -15,44 +15,57 @@ function initLobby() {
 }
 
 async function createGame() {
-  const playerName = document.getElementById('player-name-create').value.trim();
-  const roomName = document.getElementById('room-name').value.trim() || "Scrabble Game";
+  const playerName = document.getElementById('player-name-create').value.trim(); // Fixed ID
+  const roomName = document.getElementById('room-name').value.trim() || 'My Scrabble Game';
   
   if (!playerName) {
     displayErrorMessage("Please enter your name");
     return;
   }
-  
+
+  console.log('Creating game with name:', roomName);
+
   try {
-    // First create the room
+    // Create room
     const roomRes = await fetch('http://localhost:8000/create_room', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 
         name: roomName,
-        maxPlayers: 4,
-        roomId: ''  // Server will generate one
+        maxPlayers: 4
       })
     });
     
-    if (!roomRes.ok) throw new Error('Failed to create game room');
+    if (!roomRes.ok) {
+      const errorText = await roomRes.text();
+      console.error('Room creation failed:', errorText);
+      throw new Error(`Failed to create game room: ${errorText}`);
+    }
     
     const roomData = await roomRes.json();
+    console.log('Room created:', roomData);
     
-    // Then join as first player
+    // Wait a moment before joining (to avoid race condition)
+    await new Promise(resolve => setTimeout(resolve, 100));
+    
+    // Join the created room
     const joinRes = await fetch(`http://localhost:8000/join_room/${roomData.roomId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: playerName,
-        id: '',  // Server will generate one
         score: 0
       })
     });
     
-    if (!joinRes.ok) throw new Error('Failed to join game room');
+    if (!joinRes.ok) {
+      const errorText = await joinRes.text();
+      console.error('Join room failed:', errorText);
+      throw new Error(`Failed to join game room: ${errorText}`);
+    }
     
     const joinData = await joinRes.json();
+    console.log('Joined room:', joinData);
     
     // Save current room and player info
     currentRoom = {
@@ -67,54 +80,59 @@ async function createGame() {
       score: 0
     };
     
+    // Display initial letters if provided
+    if (joinData.playerLetters) {
+      displayPlayerLetters(joinData.playerLetters);
+    }
+    
+    // Update letters remaining count
+    if (joinData.lettersRemaining !== undefined) {
+      updateLettersRemaining(joinData.lettersRemaining);
+    }
+    
     // Switch to game screen
     showGameScreen();
+    
+    // Wait a moment before starting polling
+    await new Promise(resolve => setTimeout(resolve, 200));
     
     // Start polling for room updates
     startRoomPolling();
     
   } catch (error) {
     console.error('Error creating game:', error);
-    displayErrorMessage("Failed to create game. Please try again.");
+    displayErrorMessage(`Failed to create game: ${error.message}`);
   }
 }
 
 async function joinGame() {
   const playerName = document.getElementById('player-name-join').value.trim();
-  const roomId = document.getElementById('room-id').value.trim();
+  const roomIdInput = document.getElementById('room-id').value.trim();
   
-  if (!playerName) {
-    displayErrorMessage("Please enter your name");
+  if (!playerName || !roomIdInput) {
+    displayErrorMessage("Please enter your name and room ID");
     return;
   }
-  
-  if (!roomId) {
-    displayErrorMessage("Please enter a room ID");
-    return;
-  }
-  
+
   try {
-    // Join the room
-    const joinRes = await fetch(`http://localhost:8000/join_room/${roomId}`, {
+    const joinRes = await fetch(`http://localhost:8000/join_room/${roomIdInput}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: playerName,
-        id: '',  // Server will generate one
         score: 0
       })
     });
     
-    if (!joinRes.ok) {
-      const errorData = await joinRes.json();
-      throw new Error(errorData.detail || 'Failed to join game room');
-    }
+    if (!joinRes.ok) throw new Error('Failed to join game room');
     
     const joinData = await joinRes.json();
+    console.log('Joined room:', joinData); // Add debugging
     
     // Save current room and player info
     currentRoom = {
       id: joinData.roomId,
+      name: joinData.name || `Room ${roomIdInput}`, // Now this should work with the backend fix
       status: joinData.status
     };
     
@@ -123,6 +141,16 @@ async function joinGame() {
       name: playerName,
       score: 0
     };
+    
+    // Display initial letters if provided
+    if (joinData.playerLetters) {
+      displayPlayerLetters(joinData.playerLetters);
+    }
+    
+    // Update letters remaining count
+    if (joinData.lettersRemaining !== undefined) {
+      updateLettersRemaining(joinData.lettersRemaining);
+    }
     
     // Switch to game screen
     showGameScreen();
@@ -164,7 +192,7 @@ async function pollRoomStatus() {
   if (!currentRoom || !currentRoom.id) return;
   
   try {
-    const res = await fetch(`http://localhost:8000/room/${currentRoom.id}`);
+    const res = await fetch(`http://localhost:8000/room/${currentRoom.id}?player_id=${currentPlayer.id}`);
     
     if (!res.ok) {
       if (res.status === 404) {
@@ -192,6 +220,16 @@ async function pollRoomStatus() {
     // Get move history to color tiles by player
     if (roomData.moveHistory) {
       updateBoardWithPlayerColors(roomData.moveHistory);
+    }
+    
+    // Update player letters if available
+    if (roomData.playerLetters) {
+      displayPlayerLetters(roomData.playerLetters);
+    }
+    
+    // Update letters remaining
+    if (roomData.lettersRemaining !== undefined) {
+      updateLettersRemaining(roomData.lettersRemaining);
     }
     
   } catch (error) {

@@ -77,6 +77,16 @@
       
       <!-- Right sidebar with game info -->
       <div class="w-full lg:w-1/4 space-y-4 order-3">
+        <!-- Add this in the right sidebar after the Game Info section -->
+        <div class="bg-white rounded-lg shadow-md p-4">
+          <h2 class="text-xl font-bold mb-2">Your Letters</h2>
+          <div id="player-letters" class="flex flex-wrap gap-2 mb-2">
+            <!-- Player letters will be displayed here -->
+          </div>
+          <div id="letters-remaining" class="text-sm text-gray-600">
+            Letters remaining: <span id="letters-count">98</span>
+          </div>
+        </div>
         <div class="bg-white rounded-lg shadow-md p-4">
           <h2 class="text-xl font-bold mb-2">Game Info</h2>
           <div id="game-status" class="mb-2"></div>
@@ -96,5 +106,6 @@
   <script src="js/ui.js"></script>
   <script src="js/game.js"></script>
   <script src="js/lobby.js"></script>
+  <script src="js/letters.js"></script>
 </body>
 </html>

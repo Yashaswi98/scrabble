@@ -51,6 +51,11 @@ LETTER_AVAILABILITY = {
     'S': 4, 'T': 6, 'U': 4, 'V': 2, 'W': 2, 'X': 1, 'Y': 2, 'Z': 1
 }
 
+LETTER_AVAILABILITY_list = []
+for x in LETTER_AVAILABILITY:
+    for y in range(LETTER_AVAILABILITY[x]):
+        LETTER_AVAILABILITY_list.append(x)
+        
 # Define specialSquares for the board
 specialSquares = {
     'tripleWord': [
@@ -82,6 +87,54 @@ specialSquares = {
         [14, 3], [14, 11]
     ]
 }
+
+import random
+
+# Add these functions after the existing letter definitions
+
+def create_letter_pool():
+    """Create a fresh pool of letters for a new game."""
+    pool = []
+    for letter, count in LETTER_AVAILABILITY.items():
+        pool.extend([letter] * count)
+    random.shuffle(pool)
+    return pool
+
+def draw_letters(pool: list, count: int) -> list:
+    """Draw specified number of letters from the pool."""
+    drawn = []
+    actual_count = min(count, len(pool))
+    for _ in range(actual_count):
+        if pool:
+            drawn.append(pool.pop())
+    return drawn
+
+def validate_player_letters(player_letters: list, played_letters: list) -> bool:
+    """Check if player has all the letters they're trying to play."""
+    player_letter_count = {}
+    for letter in player_letters:
+        player_letter_count[letter] = player_letter_count.get(letter, 0) + 1
+    
+    played_letter_count = {}
+    for letter_data in played_letters:
+        letter = letter_data['letter']
+        played_letter_count[letter] = played_letter_count.get(letter, 0) + 1
+    
+    # Check if player has enough of each letter
+    for letter, count in played_letter_count.items():
+        if player_letter_count.get(letter, 0) < count:
+            return False
+    
+    return True
+
+def remove_played_letters(player_letters: list, played_letters: list) -> list:
+    """Remove played letters from player's hand."""
+    remaining_letters = player_letters.copy()
+    for letter_data in played_letters:
+        letter = letter_data['letter']
+        if letter in remaining_letters:
+            remaining_letters.remove(letter)
+    return remaining_letters
 
 def get_special_multiplier(row: int, col: int) -> tuple[int, int]:
     """Get letter and word multipliers for a square."""
@@ -284,6 +337,7 @@ class Player(BaseModel):
     score: int = 0
     isActive: bool = False
     lastMoveTimestamp: Optional[str] = None
+    letters: list[str] = []  # Add this field for player's current letters
 
 class Board(BaseModel):
     board: Optional[List[List[str]]] = None
@@ -297,19 +351,31 @@ class GameRoom(BaseModel):
     roomId: str = ""
     name: str = "Scrabble Game"
     maxPlayers: int = 4
-    players: List[Player] = []
+    status: str = "waiting"
+    players: list = []
     currentPlayerIndex: int = 0
-    status: str = "waiting"  # waiting, active, completed
 
 # Storage for game rooms and sessions
 game_rooms = {}
 game_states = {}
 
+# Add this after the imports
+print("Starting Scrabble server...")
+print(f"Initial letter pool size: {len(LETTER_AVAILABILITY_list)}")
+
+# Global debug variable
+game_rooms = {}
+print("Game rooms storage initialized")
+
 # Create a new game room
 @app.post("/create_room")
 def create_room(room_data: GameRoom):
+    print(f"DEBUG: Creating room with data: {room_data}")
+    
     if not room_data.roomId:
         room_data.roomId = str(uuid.uuid4())
+    
+    print(f"DEBUG: Generated room ID: {room_data.roomId}")
     
     # Initialize game state for the room
     game_rooms[room_data.roomId] = {
@@ -317,8 +383,12 @@ def create_room(room_data: GameRoom):
         "board": [['' for _ in range(15)] for _ in range(15)],
         "moveHistory": [],
         "created_at": datetime.now().isoformat(),
-        "last_updated": datetime.now().isoformat()
+        "last_updated": datetime.now().isoformat(),
+        "letter_pool": create_letter_pool()
     }
+    
+    print(f"DEBUG: Room created successfully. Total rooms: {len(game_rooms)}")
+    print(f"DEBUG: Available room IDs: {list(game_rooms.keys())}")
     
     return {
         "roomId": room_data.roomId,
@@ -347,6 +417,11 @@ def join_room(room_id: str, player_data: Player):
     if not player_data.id:
         player_data.id = str(uuid.uuid4())
     
+    # IMPORTANT: Draw 7 letters for the new player from the letter pool
+    player_data.letters = draw_letters(game_rooms[room_id]["letter_pool"], 7)
+    print(f"DEBUG: Player {player_data.name} got letters: {player_data.letters}")
+    print(f"DEBUG: Letters remaining in pool: {len(game_rooms[room_id]['letter_pool'])}")
+    
     # Add player to room
     player_dict = player_data.dict()
     room["players"].append(player_dict)
@@ -365,17 +440,26 @@ def join_room(room_id: str, player_data: Player):
         "roomId": room_id,
         "playerId": player_data.id,
         "players": room["players"],
-        "status": room["status"]
+        "status": room["status"],
+        "playerLetters": player_data.letters,  # Return the player's letters
+        "lettersRemaining": len(game_rooms[room_id]["letter_pool"]),
+        "name": room["name"]  # Add this line to include room name
     }
 
 # Get room status
 # In app.py, update get_room function
 @app.get("/room/{room_id}")
-def get_room(room_id: str):
+def get_room(room_id: str, player_id: str = None):
+    print(f"DEBUG: Looking for room: {room_id}")
+    print(f"DEBUG: Available rooms: {list(game_rooms.keys())}")
+    print(f"DEBUG: Total rooms: {len(game_rooms)}")
+    
     if room_id not in game_rooms:
+        print(f"DEBUG: Room {room_id} not found!")
         raise HTTPException(status_code=404, detail="Game room not found")
     
     room = game_rooms[room_id]["info"]
+    print(f"DEBUG: Found room: {room['name']} with {len(room['players'])} players")
     
     response = {
         "roomId": room_id,
@@ -385,8 +469,16 @@ def get_room(room_id: str):
         "currentPlayerIndex": room["currentPlayerIndex"],
         "currentPlayer": room["players"][room["currentPlayerIndex"]] if room["players"] else None,
         "board": game_rooms[room_id]["board"],
-        "moveHistory": game_rooms[room_id]["moveHistory"]
+        "moveHistory": game_rooms[room_id]["moveHistory"],
+        "lettersRemaining": len(game_rooms[room_id]["letter_pool"])
     }
+    
+    # Include current player's letters if player_id is provided
+    if player_id:
+        for player in room["players"]:
+            if player["id"] == player_id:
+                response["playerLetters"] = player.get("letters", [])
+                break
     
     # Include winner information if game is completed
     if room["status"] == "completed" and "winner" in room:
@@ -431,36 +523,88 @@ def pass_turn(data: dict):
         "allPlayers": room["players"]
     }
 
+@app.get("/player_letters/{room_id}/{player_id}")
+def get_player_letters(room_id: str, player_id: str):
+    if room_id not in game_rooms:
+        raise HTTPException(status_code=404, detail="Game room not found")
+    
+    room = game_rooms[room_id]["info"]
+    
+    # Find the player
+    for player in room["players"]:
+        if player["id"] == player_id:
+            return {
+                "letters": player["letters"],
+                "lettersRemaining": len(game_rooms[room_id]["letter_pool"])
+            }
+    
+    raise HTTPException(status_code=404, detail="Player not found")
+
 # Process a player's move on the board
 @app.post("/process_board")
 def process_board(data: Board):
+    print(f"DEBUG: Received process_board request")
+    print(f"DEBUG: sessionId: {data.sessionId}")
+    print(f"DEBUG: playerId: {data.playerId}")
+    print(f"DEBUG: newLetters: {data.newLetters}")
+    
     # Use boardState if provided, otherwise use board
     board = data.boardState if data.boardState is not None else data.board
     if not board:
+        print("DEBUG: No board data provided")
         raise HTTPException(status_code=400, detail="No board data provided")
     
     if len(board) != 15 or any(len(row) != 15 for row in board):
+        print("DEBUG: Invalid board size")
         raise HTTPException(status_code=400, detail="Invalid board size")
     
     # Get room ID and player ID
     room_id = data.sessionId
     player_id = data.playerId
     
+    print(f"DEBUG: Looking for room: {room_id}")
+    print(f"DEBUG: Available rooms: {list(game_rooms.keys())}")
+    
     if not room_id or room_id not in game_rooms:
+        print("DEBUG: Invalid or missing room ID")
         raise HTTPException(status_code=400, detail="Invalid or missing room ID")
     
     room = game_rooms[room_id]["info"]
+    print(f"DEBUG: Room players: {[p['id'] for p in room['players']]}")
+    print(f"DEBUG: Current player index: {room['currentPlayerIndex']}")
     
     # Check if it's this player's turn
     current_player = room["players"][room["currentPlayerIndex"]]
     if current_player["id"] != player_id:
+        print(f"DEBUG: Not player's turn. Current: {current_player['id']}, Requesting: {player_id}")
         raise HTTPException(status_code=400, detail="Not your turn")
     
     # Get the new letters placed on the board
     new_letters = data.newLetters
     if not new_letters or len(new_letters) == 0:
+        print("DEBUG: No new letters provided")
         raise HTTPException(status_code=400, detail="No new letters provided")
     
+    # Get current player's letters
+    current_player_letters = current_player.get("letters", [])
+    print(f"DEBUG: Player has letters: {current_player_letters}")
+    print(f"DEBUG: Player trying to play: {[l['letter'] for l in new_letters]}")
+    
+    if not current_player_letters:
+        print("DEBUG: Player has no letters")
+        raise HTTPException(status_code=400, detail="Player has no letters")
+
+    # Validate that player has the required letters
+    if not validate_player_letters(current_player_letters, new_letters):
+        print("DEBUG: Player doesn't have required letters")
+        return {
+            "status": "invalid",
+            "score": 0,
+            "roomId": room_id,
+            "playerId": player_id,
+            "message": "You don't have the required letters to make this move"
+        }
+
     # Check if letters are placed properly
     proper_placement = check_proper_placement(new_letters)
     if proper_placement == "wrong":
@@ -510,10 +654,25 @@ def process_board(data: Board):
     
     # Calculate score for this move
     move_score = calculate_score(board, word_row_cols, new_letters)
+
     
-    # Update player's score
+    
+    # Update player's letters and score (KEEP THIS BLOCK)
     for player in room["players"]:
         if player["id"] == player_id:
+            # Remove played letters from player's hand
+            player["letters"] = remove_played_letters(player["letters"], new_letters)
+            
+            # Draw new letters to replace played ones (handle edge case)
+            letters_needed = len(new_letters)
+            available_letters = len(game_rooms[room_id]["letter_pool"])
+            letters_to_draw = min(letters_needed, available_letters)
+            
+            if letters_to_draw > 0:
+                new_drawn_letters = draw_letters(game_rooms[room_id]["letter_pool"], letters_to_draw)
+                player["letters"].extend(new_drawn_letters)
+            
+            # Update score and timestamp
             player["score"] += move_score
             player["lastMoveTimestamp"] = datetime.now().isoformat()
             break
@@ -543,7 +702,8 @@ def process_board(data: Board):
         "totalScore": current_player["score"],
         "roomId": room_id,
         "nextPlayer": room["players"][room["currentPlayerIndex"]],
-        "allPlayers": room["players"]
+        "allPlayers": room["players"],
+        "lettersRemaining": len(game_rooms[room_id]["letter_pool"])
     }
 
 # End a game
