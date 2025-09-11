@@ -27,7 +27,7 @@ async function createGame() {
 
   try {
     // Create room
-    const roomRes = await fetch('http://localhost:8000/create_room', {
+    const roomRes = await fetch('https://scrabble-production-80d4.up.railway.app/create_room', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 
@@ -49,7 +49,7 @@ async function createGame() {
     await new Promise(resolve => setTimeout(resolve, 100));
     
     // Join the created room
-    const joinRes = await fetch(`http://localhost:8000/join_room/${roomData.roomId}`, {
+    const joinRes = await fetch(`https://scrabble-production-80d4.up.railway.app/join_room/${roomData.roomId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -115,7 +115,7 @@ async function joinGame() {
   }
 
   try {
-    const joinRes = await fetch(`http://localhost:8000/join_room/${roomIdInput}`, {
+    const joinRes = await fetch(`https://scrabble-production-80d4.up.railway.app/join_room/${roomIdInput}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -192,7 +192,7 @@ async function pollRoomStatus() {
   if (!currentRoom || !currentRoom.id) return;
   
   try {
-    const res = await fetch(`http://localhost:8000/room/${currentRoom.id}?player_id=${currentPlayer.id}`);
+    const res = await fetch(`https://scrabble-production-80d4.up.railway.app/room/${currentRoom.id}?player_id=${currentPlayer.id}`);
     
     if (!res.ok) {
       if (res.status === 404) {
