@@ -1,5 +1,8 @@
-from annotated_types import Le
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Request
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from fastapi.responses import HTMLResponse
+from fastapi import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Optional
@@ -8,6 +11,17 @@ import uuid
 import os
 
 app = FastAPI()
+
+# Mount static folder so css/js are served
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+# Templates folder
+templates = Jinja2Templates(directory="templates")
+
+@app.get("/", response_class=HTMLResponse)
+async def home(request: Request):
+    # pass any variables if needed
+    return templates.TemplateResponse("index.html", {"request": request})
 
 # Add CORS middleware for local development
 app.add_middleware(
