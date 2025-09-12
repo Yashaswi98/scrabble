@@ -27,7 +27,7 @@ async function submitMove() {
   const currentBoardState = JSON.parse(JSON.stringify(boardState));
 
   try {
-    const res = await fetch('https://scrabble-production-80d4.up.railway.app/process_board', {
+      const res = await fetch('http://localhost:8000/process_board', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 
@@ -41,7 +41,9 @@ async function submitMove() {
     if (!res.ok) throw new Error('Network response was not ok');
 
     const data = await res.json();
-    responseEl.textContent = JSON.stringify(data, null, 2);
+    
+    // Use the new clean display instead of raw JSON
+    updateLastMove(data);
     
     // Check if the move was valid
     if (data.status === 'valid') {
@@ -72,7 +74,7 @@ async function submitMove() {
 
 async function passTurn() {
   try {
-    const res = await fetch(`https://scrabble-production-80d4.up.railway.app/pass_turn`, {
+      const res = await fetch(`http://localhost:8000/pass_turn`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 
@@ -96,7 +98,7 @@ async function endGame() {
   console.log('EndGame called for player:', currentPlayer.id, 'in room:', currentRoom.id);
   
   try {
-    const res = await fetch('https://scrabble-production-80d4.up.railway.app/end_game', {
+    const res = await fetch('http://localhost:8000/end_game', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 
