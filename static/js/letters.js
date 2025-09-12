@@ -75,7 +75,7 @@ async function fetchPlayerLetters() {
     if (!currentRoom || !currentPlayer) return;
     
     try {
-        const res = await fetch(`https://scrabble-production-80d4.up.railway.app/player_letters/${currentRoom.id}/${currentPlayer.id}`);
+        const res = await fetch(`http://localhost:8000/player_letters/${currentRoom.id}/${currentPlayer.id}`);
         if (res.ok) {
             const data = await res.json();
             displayPlayerLetters(data.letters);

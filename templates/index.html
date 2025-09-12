@@ -94,7 +94,16 @@
         </div>
         <div class="bg-white rounded-lg shadow-md p-4">
           <h2 class="text-xl font-bold mb-2">Last Move</h2>
-          <pre id="last-move" class="text-sm whitespace-pre-wrap"></pre>
+          <div id="last-move" class="text-sm">
+            <div class="text-gray-500 text-sm">No recent moves</div>
+          </div>
+        </div>
+        
+        <div class="bg-white rounded-lg shadow-md p-4">
+          <h2 class="text-xl font-bold mb-2">Game History</h2>
+          <div id="players-moves" class="space-y-4">
+            <!-- Player moves will be displayed here -->
+          </div>
         </div>
       </div>
     </div>
@@ -107,5 +116,6 @@
   <script src="/static/js/game.js"></script>
   <script src="/static/js/lobby.js"></script>
   <script src="/static/js/letters.js"></script>
+  <script src="/static/js/gameHistory.js"></script>
 </body>
 </html>

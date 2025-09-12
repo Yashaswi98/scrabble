@@ -150,6 +150,17 @@ def remove_played_letters(player_letters: list, played_letters: list) -> list:
             remaining_letters.remove(letter)
     return remaining_letters
 
+def sanitize_players_data(players: list, current_player_id: str) -> list:
+    """Remove letters from other players' data for privacy"""
+    sanitized = []
+    for player in players:
+        player_copy = player.copy()
+        # Only include letters for the current player
+        if player["id"] != current_player_id:
+            player_copy.pop("letters", None)  # Remove letters for other players
+        sanitized.append(player_copy)
+    return sanitized
+
 def get_special_multiplier(row: int, col: int) -> tuple[int, int]:
     """Get letter and word multipliers for a square."""
     if [row, col] in specialSquares['tripleWord']:
@@ -478,7 +489,7 @@ def get_room(room_id: str, player_id: str = None):
     response = {
         "roomId": room_id,
         "name": room["name"],
-        "players": room["players"],
+        "players": sanitize_players_data(room["players"], player_id) if player_id else room["players"],
         "status": room["status"],
         "currentPlayerIndex": room["currentPlayerIndex"],
         "currentPlayer": room["players"][room["currentPlayerIndex"]] if room["players"] else None,
@@ -534,7 +545,7 @@ def pass_turn(data: dict):
         "status": "success",
         "message": "Turn passed",
         "nextPlayer": room["players"][room["currentPlayerIndex"]],
-        "allPlayers": room["players"]
+        "allPlayers": sanitize_players_data(room["players"], player_id)
     }
 
 @app.get("/player_letters/{room_id}/{player_id}")
@@ -716,7 +727,7 @@ def process_board(data: Board):
         "totalScore": current_player["score"],
         "roomId": room_id,
         "nextPlayer": room["players"][room["currentPlayerIndex"]],
-        "allPlayers": room["players"],
+        "allPlayers": sanitize_players_data(room["players"], player_id),
         "lettersRemaining": len(game_rooms[room_id]["letter_pool"])
     }
 

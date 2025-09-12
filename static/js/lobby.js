@@ -5,14 +5,32 @@ let pollingInterval = null;
 
 // Initialize the lobby
 function initLobby() {
-  document.getElementById('create-game').addEventListener('click', createGame);
-  document.getElementById('join-game').addEventListener('click', joinGame);
-  document.getElementById('copy-room-id').addEventListener('click', copyRoomId);
+  console.log("Initializing lobby...");
+  
+  const createBtn = document.getElementById('create-game');
+  const joinBtn = document.getElementById('join-game');
+  const copyBtn = document.getElementById('copy-room-id');
+  
+  console.log("Create button:", createBtn);
+  console.log("Join button:", joinBtn);
+  console.log("Copy button:", copyBtn);
+  
+  if (createBtn) createBtn.addEventListener('click', createGame);
+  if (joinBtn) joinBtn.addEventListener('click', joinGame);
+  if (copyBtn) copyBtn.addEventListener('click', copyRoomId);
   
   // Hide game screen initially
-  document.getElementById('lobby-screen').classList.remove('hidden');
-  document.getElementById('game-screen').classList.add('hidden');
+  const lobbyScreen = document.getElementById('lobby-screen');
+  const gameScreen = document.getElementById('game-screen');
+  
+  if (lobbyScreen) lobbyScreen.classList.remove('hidden');
+  if (gameScreen) gameScreen.classList.add('hidden');
+  
+  console.log("Lobby initialized successfully");
 }
+
+// Call initLobby when the page loads
+document.addEventListener('DOMContentLoaded', initLobby);
 
 async function createGame() {
   const playerName = document.getElementById('player-name-create').value.trim(); // Fixed ID
@@ -27,7 +45,7 @@ async function createGame() {
 
   try {
     // Create room
-    const roomRes = await fetch('https://scrabble-production-80d4.up.railway.app/create_room', {
+    const roomRes = await fetch('http://localhost:8000/create_room', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ 
@@ -49,7 +67,7 @@ async function createGame() {
     await new Promise(resolve => setTimeout(resolve, 100));
     
     // Join the created room
-    const joinRes = await fetch(`https://scrabble-production-80d4.up.railway.app/join_room/${roomData.roomId}`, {
+    const joinRes = await fetch(`http://localhost:8000/join_room/${roomData.roomId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -106,16 +124,28 @@ async function createGame() {
 }
 
 async function joinGame() {
-  const playerName = document.getElementById('player-name-join').value.trim();
-  const roomIdInput = document.getElementById('room-id').value.trim();
+  console.log("=== JOIN GAME FUNCTION CALLED ===");
+  
+  const playerNameElement = document.getElementById('player-name-join');
+  const roomIdElement = document.getElementById('room-id');
+  
+  console.log("Player name element:", playerNameElement);
+  console.log("Room ID element:", roomIdElement);
+  
+  const playerName = playerNameElement ? playerNameElement.value.trim() : '';
+  const roomIdInput = roomIdElement ? roomIdElement.value.trim() : '';
+  
+  console.log("Player name:", playerName);
+  console.log("Room ID:", roomIdInput);
   
   if (!playerName || !roomIdInput) {
+    console.log("Missing required fields");
     displayErrorMessage("Please enter your name and room ID");
     return;
   }
 
   try {
-    const joinRes = await fetch(`https://scrabble-production-80d4.up.railway.app/join_room/${roomIdInput}`, {
+    const joinRes = await fetch(`http://localhost:8000/join_room/${roomIdInput}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -192,7 +222,7 @@ async function pollRoomStatus() {
   if (!currentRoom || !currentRoom.id) return;
   
   try {
-    const res = await fetch(`https://scrabble-production-80d4.up.railway.app/room/${currentRoom.id}?player_id=${currentPlayer.id}`);
+    const res = await fetch(`http://localhost:8000/room/${currentRoom.id}?player_id=${currentPlayer.id}`);
     
     if (!res.ok) {
       if (res.status === 404) {
@@ -230,6 +260,11 @@ async function pollRoomStatus() {
     // Update letters remaining
     if (roomData.lettersRemaining !== undefined) {
       updateLettersRemaining(roomData.lettersRemaining);
+    }
+    
+    // Update game history display
+    if (roomData.moveHistory && roomData.players) {
+      displayGameHistory(roomData.moveHistory, roomData.players);
     }
     
   } catch (error) {
